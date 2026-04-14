@@ -55,6 +55,7 @@ export default function ProductsPage() {
     slug: '',
     short_description: '',
     description: '',
+    image_url: '',
     status: 'coming_soon' as string,
     cta_text: '',
     cta_link: '',
@@ -79,25 +80,20 @@ export default function ProductsPage() {
   const handleSubmit = async () => {
     setSaving(true);
     try {
+      const dataToSave = {
+        ...formData,
+        image_url: formData.image_url || null,
+      };
+      
       if (editingProduct) {
         await supabase
           .from('products')
-          .update({
-            title: formData.title,
-            slug: formData.slug,
-            short_description: formData.short_description,
-            description: formData.description,
-            status: formData.status,
-            cta_text: formData.cta_text,
-            cta_link: formData.cta_link,
-            display_order: formData.display_order,
-            is_published: formData.is_published,
-          })
+          .update(dataToSave)
           .eq('id', editingProduct.id);
       } else {
         await supabase
           .from('products')
-          .insert([formData]);
+          .insert([dataToSave]);
       }
       setIsOpen(false);
       setEditingProduct(null);
@@ -117,6 +113,7 @@ export default function ProductsPage() {
       slug: product.slug,
       short_description: product.short_description || '',
       description: product.description || '',
+      image_url: product.image_url || '',
       status: product.status,
       cta_text: product.cta_text || '',
       cta_link: product.cta_link || '',
@@ -147,6 +144,7 @@ export default function ProductsPage() {
       slug: '',
       short_description: '',
       description: '',
+      image_url: '',
       status: 'coming_soon',
       cta_text: '',
       cta_link: '',
@@ -261,6 +259,15 @@ export default function ProductsPage() {
                 onChange={(e) => setFormData({...formData, description: e.target.value})}
                 placeholder="الوصف الكامل للمنتج"
                 rows={4}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">رابط الصورة</label>
+              <Input 
+                value={formData.image_url} 
+                onChange={(e) => setFormData({...formData, image_url: e.target.value})}
+                placeholder="https://example.com/image.jpg"
+                dir="ltr"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">

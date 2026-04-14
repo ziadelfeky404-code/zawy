@@ -14,7 +14,6 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     
-    // Validate input
     const validation = pilotSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
@@ -24,6 +23,13 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = await createClient();
+    
+    if (!supabase) {
+      return NextResponse.json(
+        { error: 'خطأ في الاتصال بالخادم' },
+        { status: 500 }
+      );
+    }
     
     const { error } = await supabase
       .from('pilot_requests')
