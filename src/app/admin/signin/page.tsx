@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,17 @@ export default function SigninPage() {
   const [error, setError] = useState('');
   const router = useRouter();
 
+  useEffect(() => {
+    const checkSession = async () => {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        router.push('/admin/dashboard');
+      }
+    };
+    checkSession();
+  }, [router]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -20,7 +31,8 @@ export default function SigninPage() {
 
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPassword({
+      
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
@@ -28,11 +40,18 @@ export default function SigninPage() {
       if (error) {
         setError(error.message);
         setLoading(false);
-      } else {
-        router.push('/admin/dashboard');
+        return;
       }
-    } catch (err) {
-      setError('حدث خطأ غير متوقع');
+
+      if (data.user) {
+        router.push('/admin/dashboard');
+      } else {
+        setError('لم يتم التعرف على المستخدم');
+        setLoading(false);
+      }
+    } catch (err: any) {
+      console.error('Login error:', err);
+      setError(err.message || 'حدث خطأ غير متوقع');
       setLoading(false);
     }
   };
