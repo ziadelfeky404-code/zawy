@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useLayoutEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -29,14 +29,19 @@ const navigation = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isSignin, setIsSignin] = useState(false);
   const [isReady, setIsReady] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const path = window.location.pathname;
     if (path === '/admin/signin') {
-      setIsReady(true);
-      return;
+      setIsSignin(true);
     }
+    setIsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (isSignin) return;
     
     const checkAuth = async () => {
       try {
@@ -47,12 +52,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         }
       } catch (e) {
         console.error('Auth check failed:', e);
-      } finally {
-        setIsReady(true);
       }
     };
     checkAuth();
-  }, [router]);
+  }, [isSignin, router]);
 
   const handleLogout = async () => {
     const supabase = createClient();
@@ -60,17 +63,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     router.push('/admin/signin');
   };
 
-  const path = typeof window !== 'undefined' ? window.location.pathname : '';
-  if (path === '/admin/signin') {
-    return <>{children}</>;
-  }
-
   if (!isReady) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
       </div>
     );
+  }
+
+  if (isSignin) {
+    return <>{children}</>;
   }
 
   return (
