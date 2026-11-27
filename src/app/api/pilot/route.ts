@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { clientFingerprint, isHumanSubmission, rateLimitAllowed } from '@/lib/form-security';
 import { z } from 'zod';
 
 const pilotSchema = z.object({
@@ -13,11 +14,19 @@ const pilotSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    
+
+    if (!isHumanSubmission(body)) {
+      return NextResponse.json({ error: 'تعذر إرسال الطلب' }, { status: 400 });
+    }
+
+    if (!rateLimitAllowed(clientFingerprint(request), 'pilot')) {
+      return NextResponse.json({ error: 'محاولات كثيرة، يرجى المحاولة لاحقاً' }, { status: 429 });
+    }
+
     const validation = pilotSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
-        { error: validation.error.errors[0].message },
+        { error: validation.error.issues[0].message },
         { status: 400 }
       );
     }
@@ -34,11 +43,11 @@ export async function POST(request: NextRequest) {
     const { error } = await supabase
       .from('pilot_requests')
       .insert({
-        organization_name: body.organization_name,
-        contact_person: body.contact_person,
-        email: body.email,
-        phone: body.phone || null,
-        description: body.description || null,
+        organization_name: validation.data.organization_name,
+        contact_person: validation.data.contact_person,
+        email: validation.data.email,
+        phone: validation.data.phone || null,
+        description: validation.data.description || null,
       });
 
     if (error) {

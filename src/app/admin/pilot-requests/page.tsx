@@ -30,6 +30,7 @@ export default function PilotRequestsPage() {
   const supabase = createClient();
   const [requests, setRequests] = useState<PilotRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchRequests();
@@ -37,24 +38,33 @@ export default function PilotRequestsPage() {
 
   const fetchRequests = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error: fetchError } = await supabase
       .from('pilot_requests')
       .select('*')
       .order('created_at', { ascending: false });
-    setRequests(data || []);
+    if (fetchError) {
+      setError('تعذر تحميل الطلبات. تأكد من صلاحيات المسؤول.');
+    } else {
+      setRequests(data || []);
+    }
     setLoading(false);
   };
 
   const handleStatusChange = async (id: string, status: string) => {
-    await supabase
+    const { error: updateError } = await supabase
       .from('pilot_requests')
       .update({ status, updated_at: new Date().toISOString() })
       .eq('id', id);
+    if (updateError) {
+      setError('تعذر تحديث حالة الطلب');
+      return;
+    }
     fetchRequests();
   };
 
   return (
     <div>
+      {error && <p className="mb-4 text-sm text-red-700 bg-red-50 p-3 rounded-lg">{error}</p>}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold">طلبات البرنامج التجريبي</h1>
       </div>
@@ -111,20 +121,20 @@ export default function PilotRequestsPage() {
                       <div className="flex gap-2">
                         {request.status === 'new' && (
                           <>
-                            <Button variant="ghost" size="icon" onClick={() => handleStatusChange(request.id, 'contacted')}>
+                            <Button variant="ghost" size="icon" aria-label="تحديد الطلب قيد المتابعة" onClick={() => handleStatusChange(request.id, 'contacted')}>
                               <Check className="w-4 h-4 text-green-500" />
                             </Button>
-                            <Button variant="ghost" size="icon" onClick={() => handleStatusChange(request.id, 'rejected')}>
+                            <Button variant="ghost" size="icon" aria-label="رفض الطلب" onClick={() => handleStatusChange(request.id, 'rejected')}>
                               <X className="w-4 h-4 text-red-500" />
                             </Button>
                           </>
                         )}
                         {request.status === 'contacted' && (
                           <>
-                            <Button variant="ghost" size="icon" onClick={() => handleStatusChange(request.id, 'approved')}>
+                            <Button variant="ghost" size="icon" aria-label="اعتماد الطلب" onClick={() => handleStatusChange(request.id, 'approved')}>
                               <Check className="w-4 h-4 text-green-500" />
                             </Button>
-                            <Button variant="ghost" size="icon" onClick={() => handleStatusChange(request.id, 'rejected')}>
+                            <Button variant="ghost" size="icon" aria-label="رفض الطلب" onClick={() => handleStatusChange(request.id, 'rejected')}>
                               <X className="w-4 h-4 text-red-500" />
                             </Button>
                           </>

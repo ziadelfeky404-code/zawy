@@ -2,6 +2,7 @@ import type {Metadata} from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://zawy-six.vercel.app'),
   title: {
     default: 'ذوي | تقنيات تعليمية مساندة',
     template: '%s | ذوي',
@@ -53,6 +54,9 @@ export default function RootLayout({
         <link rel="icon" href="/favicon.ico" />
       </head>
       <body className="font-body antialiased selection:bg-accent/30">
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-4 focus:right-4 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">
+          تخطَّ إلى المحتوى
+        </a>
         {children}
       </body>
     </html>

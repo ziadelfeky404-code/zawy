@@ -49,9 +49,8 @@ export default function SigninPage() {
         setError('لم يتم التعرف على المستخدم');
         setLoading(false);
       }
-    } catch (err: any) {
-      console.error('Login error:', err);
-      setError(err.message || 'حدث خطأ غير متوقع');
+    } catch {
+      setError('حدث خطأ غير متوقع');
       setLoading(false);
     }
   };
@@ -71,8 +70,9 @@ export default function SigninPage() {
               </div>
             )}
             <div className="space-y-2">
-              <label className="text-sm font-medium">البريد الإلكتروني</label>
+              <label htmlFor="admin-email" className="text-sm font-medium">البريد الإلكتروني</label>
               <input
+                id="admin-email"
                 type="email"
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 placeholder="admin@thawi.tech"
@@ -83,8 +83,9 @@ export default function SigninPage() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">كلمة المرور</label>
+              <label htmlFor="admin-password" className="text-sm font-medium">كلمة المرور</label>
               <input
+                id="admin-password"
                 type="password"
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 placeholder="••••••••"

@@ -21,29 +21,26 @@ export default function DashboardPage() {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        console.log('Creating supabase client...');
         const supabase = createClient();
-        console.log('Client created, fetching data...');
-        
+
         const [productsRes, messagesRes, pilotRes] = await Promise.all([
           supabase.from('products').select('id', { count: 'exact', head: true }),
           supabase.from('contact_messages').select('id', { count: 'exact', head: true }).eq('status', 'new'),
           supabase.from('pilot_requests').select('id', { count: 'exact', head: true }),
         ]);
 
-        console.log('Products response:', productsRes);
-        console.log('Messages response:', messagesRes);
-        console.log('Pilot response:', pilotRes);
+        if (productsRes.error || messagesRes.error || pilotRes.error) {
+          throw new Error('فشل تحميل الإحصائيات');
+        }
 
         setStats({
           products: productsRes.count || 0,
-          messages: (messagesRes.data?.length || 0),
+          messages: messagesRes.count || 0,
           pilotRequests: pilotRes.count || 0,
           unreadMessages: messagesRes.count || 0,
         });
-      } catch (err) {
-        console.error('Error fetching stats:', err);
-        setError('Error loading data: ' + err);
+      } catch {
+        setError('حدث خطأ أثناء تحميل البيانات');
       } finally {
         setLoading(false);
       }

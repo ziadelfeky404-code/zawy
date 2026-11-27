@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
@@ -8,7 +9,7 @@ interface ProductsProps {
   products?: Product[];
 }
 
-const defaultProducts: Product[] = [
+export const defaultProducts: Product[] = [
   {
     id: '1',
     title: 'ذوي Read',
@@ -21,7 +22,7 @@ const defaultProducts: Product[] = [
     note: null,
     status: 'prototype',
     cta_text: 'اكتشف المزيد',
-    cta_link: '#products',
+    cta_link: '/products/zowi-read',
     display_order: 1,
     is_published: true,
     created_at: '',
@@ -39,7 +40,7 @@ const defaultProducts: Product[] = [
     note: null,
     status: 'prototype',
     cta_text: 'اكتشف المزيد',
-    cta_link: '#products',
+    cta_link: '/products/zowi-write',
     display_order: 2,
     is_published: true,
     created_at: '',
@@ -57,7 +58,7 @@ const defaultProducts: Product[] = [
     note: 'ملاحظة: الذكاء الاصطناعي يساند الأخصائي ولا يشخص بشكل مستقل.',
     status: 'pilot',
     cta_text: 'اكتشف المزيد',
-    cta_link: '#products',
+    cta_link: '/products/zowi-assess',
     display_order: 3,
     is_published: true,
     created_at: '',
@@ -73,11 +74,19 @@ const statusLabels: Record<string, string> = {
   published: 'منشور',
 };
 
+function productHref(product: Product): string {
+  const link = product.cta_link?.trim();
+  if (link && link !== '#products' && (link.startsWith('/') || link.startsWith('#') || link.startsWith('http'))) {
+    return link;
+  }
+  return `/products/${product.slug}`;
+}
+
 export function Products(props: ProductsProps) {
   const products = (props.products && props.products.length > 0) ? props.products : defaultProducts;
 
   return (
-    <section id="products" className="py-24 bg-background">
+    <section id="products" className="scroll-mt-24 py-24 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
           <h2 className="text-3xl md:text-4xl font-bold font-headline mb-4">حلولنا الابتكارية</h2>
@@ -90,9 +99,19 @@ export function Products(props: ProductsProps) {
           {products.map((product) => (
             <Card key={product.id} className="overflow-hidden border-none shadow-lg hover:shadow-xl transition-shadow flex flex-col group">
               <div className="relative h-56 overflow-hidden bg-gradient-to-br from-primary/10 to-secondary/10">
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-4xl font-bold text-primary/20">{product.title}</span>
-                </div>
+                {product.image_url ? (
+                  <Image
+                    src={product.image_url}
+                    alt={product.title}
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                ) : (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-4xl font-bold text-primary/20">{product.title}</span>
+                  </div>
+                )}
               </div>
               <CardHeader>
                 <div className="flex items-center justify-between">
@@ -122,9 +141,11 @@ export function Products(props: ProductsProps) {
                   </p>
                 )}
                 <div className="mt-auto">
-                  <Button variant="ghost" className="p-0 hover:bg-transparent text-primary hover:text-primary/80 flex items-center gap-2 font-semibold">
-                    {product.cta_text || 'اكتشف المزيد'}
-                    <ArrowLeft className="w-4 h-4" />
+                  <Button asChild variant="ghost" className="p-0 hover:bg-transparent text-primary hover:text-primary/80 flex items-center gap-2 font-semibold">
+                    <Link href={productHref(product)}>
+                      {product.cta_text || 'اكتشف المزيد'}
+                      <ArrowLeft className="w-4 h-4" />
+                    </Link>
                   </Button>
                 </div>
               </CardContent>

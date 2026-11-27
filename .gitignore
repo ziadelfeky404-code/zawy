@@ -45,3 +45,8 @@ firebase-debug.log
 firestore-debug.log
 .vercel
 .env*.local
+
+# local build output / backups / credentials
+/site/
+/zawy
+/zawy.rar

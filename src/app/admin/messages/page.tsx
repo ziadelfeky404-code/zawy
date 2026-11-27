@@ -29,6 +29,7 @@ export default function MessagesPage() {
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>('all');
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchMessages();
@@ -42,21 +43,30 @@ export default function MessagesPage() {
       query = query.eq('status', filter);
     }
     
-    const { data } = await query;
-    setMessages(data || []);
+    const { data, error: fetchError } = await query;
+    if (fetchError) {
+      setError('تعذر تحميل الرسائل. تأكد من صلاحيات المسؤول.');
+    } else {
+      setMessages(data || []);
+    }
     setLoading(false);
   };
 
   const handleStatusChange = async (id: string, status: string) => {
-    await supabase
+    const { error: updateError } = await supabase
       .from('contact_messages')
       .update({ status, updated_at: new Date().toISOString() })
       .eq('id', id);
+    if (updateError) {
+      setError('تعذر تحديث حالة الرسالة');
+      return;
+    }
     fetchMessages();
   };
 
   return (
     <div>
+      {error && <p className="mb-4 text-sm text-red-700 bg-red-50 p-3 rounded-lg">{error}</p>}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold">الرسائل</h1>
         <div className="flex gap-2">
@@ -105,12 +115,12 @@ export default function MessagesPage() {
                     <TableCell>
                       <div className="flex gap-2">
                         {message.status === 'new' && (
-                          <Button variant="ghost" size="icon" onClick={() => handleStatusChange(message.id, 'read')}>
+                          <Button variant="ghost" size="icon" aria-label="تحديد الرسالة كمقروءة" onClick={() => handleStatusChange(message.id, 'read')}>
                             <Check className="w-4 h-4 text-green-500" />
                           </Button>
                         )}
                         {message.status !== 'archived' && (
-                          <Button variant="ghost" size="icon" onClick={() => handleStatusChange(message.id, 'archived')}>
+                          <Button variant="ghost" size="icon" aria-label="أرشفة الرسالة" onClick={() => handleStatusChange(message.id, 'archived')}>
                             <Archive className="w-4 h-4" />
                           </Button>
                         )}

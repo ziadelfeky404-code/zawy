@@ -21,7 +21,7 @@ export function Vision(props: VisionProps) {
     : defaultVision;
 
   return (
-    <section id="vision" className="py-32 relative overflow-hidden">
+    <section id="vision" className="scroll-mt-24 py-32 relative overflow-hidden">
       <div className="absolute inset-0 bg-primary/5 -z-10"></div>
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <h2 className="text-primary font-bold mb-6 tracking-wide uppercase">{visionItem.title}</h2>

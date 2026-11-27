@@ -1,13 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Mail, Phone, MapPin } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Mail, Phone, MapPin } from 'lucide-react';
 
 interface ContactInfo {
   type: string;
@@ -16,9 +13,6 @@ interface ContactInfo {
 }
 
 export function ContactForm({ contactInfo = [] }: { contactInfo?: ContactInfo[] }) {
-  const router = useRouter();
-  const supabase = createClient();
-  
   const [formData, setFormData] = useState({
     full_name: '',
     email: '',
@@ -28,6 +22,8 @@ export function ContactForm({ contactInfo = [] }: { contactInfo?: ContactInfo[] 
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
+  const [honeypot, setHoneypot] = useState('');
+  const [startedAt] = useState(() => Date.now());
 
   const getContactValue = (type: string) => {
     const item = contactInfo.find(c => c.type === type);
@@ -48,16 +44,16 @@ export function ContactForm({ contactInfo = [] }: { contactInfo?: ContactInfo[] 
       const response = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, website: honeypot, started_at: startedAt }),
       });
 
-      const data = await response.json();
+      const result = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(data.error || 'حدث خطأ');
+        throw new Error(result.error || 'حدث خطأ في إرسال الرسالة، يرجى المحاولة مرة أخرى');
       }
 
-      setSuccess(data.message);
+      setSuccess(result.message || 'تم إرسال رسالتك بنجاح، سنتواصل معك قريباً');
       setFormData({ full_name: '', email: '', inquiry_type: 'request', message: '' });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'حدث خطأ غير متوقع');
@@ -67,7 +63,7 @@ export function ContactForm({ contactInfo = [] }: { contactInfo?: ContactInfo[] 
   };
 
   return (
-    <section id="contact" className="py-24 bg-background">
+    <section id="contact" className="scroll-mt-24 py-24 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid lg:grid-cols-2 gap-20">
           <div>
@@ -125,9 +121,21 @@ export function ContactForm({ contactInfo = [] }: { contactInfo?: ContactInfo[] 
                 </div>
                 <h3 className="text-xl font-bold mb-2">تم الإرسال بنجاح</h3>
                 <p className="text-muted-foreground">{success}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-6 rounded-xl"
+                  onClick={() => setSuccess('')}
+                >
+                  إرسال رسالة أخرى
+                </Button>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-6">
+                <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+                  <label htmlFor="contact-website">موقع الويب</label>
+                  <input id="contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
+                </div>
                 {error && (
                   <div className="p-3 text-sm text-red-600 bg-red-50 rounded-lg">
                     {error}
@@ -135,8 +143,9 @@ export function ContactForm({ contactInfo = [] }: { contactInfo?: ContactInfo[] 
                 )}
                 <div className="grid sm:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-sm font-semibold mr-1">الاسم الكامل</label>
+                    <label htmlFor="contact-name" className="text-sm font-semibold mr-1">الاسم الكامل</label>
                     <Input 
+                      id="contact-name"
                       placeholder="أدخل اسمك" 
                       value={formData.full_name}
                       onChange={(e) => setFormData({...formData, full_name: e.target.value})}
@@ -145,8 +154,9 @@ export function ContactForm({ contactInfo = [] }: { contactInfo?: ContactInfo[] 
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-sm font-semibold mr-1">البريد الإلكتروني</label>
+                    <label htmlFor="contact-email" className="text-sm font-semibold mr-1">البريد الإلكتروني</label>
                     <Input 
+                      id="contact-email"
                       type="email" 
                       placeholder="example@mail.com" 
                       value={formData.email}
@@ -157,8 +167,9 @@ export function ContactForm({ contactInfo = [] }: { contactInfo?: ContactInfo[] 
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold mr-1">نوع الاستفسار</label>
-                  <select 
+                  <label htmlFor="contact-inquiry" className="text-sm font-semibold mr-1">نوع الاستفسار</label>
+                  <select
+                    id="contact-inquiry"
                     className="flex h-10 w-full rounded-xl border border-border/60 bg-background/50 px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                     value={formData.inquiry_type}
                     onChange={(e) => setFormData({...formData, inquiry_type: e.target.value})}
@@ -170,8 +181,9 @@ export function ContactForm({ contactInfo = [] }: { contactInfo?: ContactInfo[] 
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold mr-1">رسالتك</label>
+                  <label htmlFor="contact-message" className="text-sm font-semibold mr-1">رسالتك</label>
                   <Textarea 
+                    id="contact-message"
                     placeholder="كيف يمكننا مساعدتك؟" 
                     value={formData.message}
                     onChange={(e) => setFormData({...formData, message: e.target.value})}

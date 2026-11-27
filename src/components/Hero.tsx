@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
+import Link from 'next/link';
 
 interface HeroProps {
   title?: string;
@@ -39,19 +40,22 @@ export function Hero(props: HeroProps) {
               {subtitle}
             </p>
             <div className="flex flex-wrap gap-4">
-              <Button size="lg" className="rounded-full px-8 py-6 text-lg">{ctaPrimary}</Button>
-              <Button size="lg" variant="outline" className="rounded-full px-8 py-6 text-lg border-primary text-primary hover:bg-primary/5">{ctaSecondary}</Button>
+              <Button asChild size="lg" className="rounded-full px-8 py-6 text-lg">
+                <Link href="#products">{ctaPrimary}</Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="rounded-full px-8 py-6 text-lg border-primary text-primary hover:bg-primary/5">
+                <Link href="#contact">{ctaSecondary}</Link>
+              </Button>
             </div>
           </div>
           <div className="relative animate-fade-in [animation-delay:200ms]">
             <div className="relative aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl">
               <Image
-                src="https://placehold.co/800x600/1a1a2e/ffffff?text=ذوي+-+ assistive+technology"
-                alt="ذوي - تقنيات مساندة"
+                src="https://placehold.co/800x600/1a1a2e/ffffff?text=ذوي+تقنيات+مساندة"
+                alt="ذوي - تقنيات تعليمية مساندة"
                 fill
                 className="object-cover"
                 priority
-                data-ai-hint="hero education technology"
               />
               <div className="absolute inset-0 bg-gradient-to-tr from-primary/20 to-transparent"></div>
             </div>

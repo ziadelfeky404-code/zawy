@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { clientFingerprint, isHumanSubmission, rateLimitAllowed } from '@/lib/form-security';
 import { z } from 'zod';
 
 const contactSchema = z.object({
@@ -12,11 +13,19 @@ const contactSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    
+
+    if (!isHumanSubmission(body)) {
+      return NextResponse.json({ error: 'تعذر إرسال الرسالة' }, { status: 400 });
+    }
+
+    if (!rateLimitAllowed(clientFingerprint(request), 'contact')) {
+      return NextResponse.json({ error: 'محاولات كثيرة، يرجى المحاولة لاحقاً' }, { status: 429 });
+    }
+
     const validation = contactSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
-        { error: validation.error.errors[0].message },
+        { error: validation.error.issues[0].message },
         { status: 400 }
       );
     }
@@ -33,10 +42,10 @@ export async function POST(request: NextRequest) {
     const { error } = await supabase
       .from('contact_messages')
       .insert({
-        full_name: body.full_name,
-        email: body.email,
-        inquiry_type: body.inquiry_type || null,
-        message: body.message,
+        full_name: validation.data.full_name,
+        email: validation.data.email,
+        inquiry_type: validation.data.inquiry_type || null,
+        message: validation.data.message,
       });
 
     if (error) {
