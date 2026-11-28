@@ -1,72 +1,69 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
-import { clientFingerprint, isHumanSubmission, rateLimitAllowed } from '@/lib/form-security';
-import { z } from 'zod';
+import type { NextRequest } from 'next/server';
+import { getAdminClient } from '@/lib/supabase/admin';
+import {
+  clientFingerprint,
+  consumeFormRateLimit,
+  isHumanSubmission,
+  MAX_FORM_BYTES,
+} from '@/lib/form-security';
+import { ApiError, apiErrorResponse, apiSuccess, requestLocale } from '@/lib/api/errors';
+import { firstIssueDetails, pilotSchema } from '@/lib/validation/public-forms';
+import { translate } from '@/i18n';
 
-const pilotSchema = z.object({
-  organization_name: z.string().min(2, 'اسم المؤسسة مطلوب'),
-  contact_person: z.string().min(2, 'اسم جهة الاتصال مطلوب'),
-  email: z.string().email('البريد الإلكتروني غير صحيح'),
-  phone: z.string().optional(),
-  description: z.string().optional(),
-});
+const RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
 
 export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
+  const locale = requestLocale(request);
 
-    if (!isHumanSubmission(body)) {
-      return NextResponse.json({ error: 'تعذر إرسال الطلب' }, { status: 400 });
+  try {
+    const declaredLength = Number(request.headers.get('content-length') ?? 0);
+    if (declaredLength > MAX_FORM_BYTES) {
+      throw new ApiError(413, 'payload_too_large', 'form.error.generic');
     }
 
-    if (!rateLimitAllowed(clientFingerprint(request), 'pilot')) {
-      return NextResponse.json({ error: 'محاولات كثيرة، يرجى المحاولة لاحقاً' }, { status: 429 });
+    const body: unknown = await request.json().catch(() => {
+      throw new ApiError(400, 'invalid_json', 'form.error.generic');
+    });
+    if (!isHumanSubmission(body)) {
+      throw new ApiError(400, 'invalid_body', 'form.error.generic');
+    }
+
+    const fingerprint = clientFingerprint(request);
+    if (!fingerprint) {
+      throw new ApiError(400, 'missing_client_ip', 'form.error.generic');
+    }
+
+    if (!(await consumeFormRateLimit(fingerprint, 'pilot'))) {
+      throw new ApiError(429, 'rate_limited', 'form.error.rateLimit');
     }
 
     const validation = pilotSchema.safeParse(body);
     if (!validation.success) {
-      return NextResponse.json(
-        { error: validation.error.issues[0].message },
-        { status: 400 }
+      throw new ApiError(
+        400,
+        'validation_failed',
+        'form.error.validation',
+        firstIssueDetails(validation.error),
       );
     }
 
-    const supabase = await createClient();
-    
-    if (!supabase) {
-      return NextResponse.json(
-        { error: 'خطأ في الاتصال بالخادم' },
-        { status: 500 }
-      );
-    }
-    
-    const { error } = await supabase
-      .from('pilot_requests')
-      .insert({
-        organization_name: validation.data.organization_name,
-        contact_person: validation.data.contact_person,
-        email: validation.data.email,
-        phone: validation.data.phone || null,
-        description: validation.data.description || null,
-      });
+    const { website: _website, started_at: _startedAt, ...input } = validation.data;
+    const admin = getAdminClient();
+    const { error } = await admin.from('pilot_requests').insert({
+      ...input,
+      ip_hash: fingerprint,
+      retention_until: new Date(Date.now() + RETENTION_MS).toISOString(),
+    });
+    if (error) throw new ApiError(500, 'write_failed', 'form.error.generic');
 
-    if (error) {
-      console.error('Error inserting pilot request:', error);
-      return NextResponse.json(
-        { error: 'حدث خطأ في إرسال الطلب، يرجى المحاولة مرة أخرى' },
-        { status: 500 }
-      );
-    }
+    await admin.from('audit_logs').insert({
+      action: 'pilot_request.created',
+      resource_type: 'pilot_requests',
+      outcome: 'success',
+    });
 
-    return NextResponse.json(
-      { message: 'تم إرسال طلبك بنجاح، سنتواصل معك قريباً' },
-      { status: 201 }
-    );
+    return apiSuccess({ message: translate(locale, 'form.success') }, 201);
   } catch (error) {
-    console.error('Pilot request form error:', error);
-    return NextResponse.json(
-      { error: 'حدث خطأ غير متوقع' },
-      { status: 500 }
-    );
+    return apiErrorResponse(error, locale);
   }
 }

@@ -1,47 +1,40 @@
-import { createHash } from 'crypto';
+import { createHash } from 'node:crypto';
+import { getAdminClient } from '@/lib/supabase/admin';
 
-// Best-effort in-process limiter. On serverless platforms each instance has its
-// own map, so pair this with platform-level rate limiting/WAF for production.
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_REQUESTS = 5;
-const buckets = new Map<string, { count: number; expiresAt: number }>();
+export const MAX_FORM_BYTES = 16 * 1024;
+export const RATE_LIMIT_WINDOW_SECONDS = 10 * 60;
+export const RATE_LIMIT_MAX = 5;
 
-export function clientFingerprint(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  const ip = forwarded || request.headers.get('x-real-ip') || 'unknown';
-  return createHash('sha256').update(ip).digest('hex').slice(0, 32);
+/**
+ * Platform-provided IP only. Vercel sets x-forwarded-for; a missing value is
+ * rejected by the caller instead of falling into a shared 'unknown' bucket.
+ */
+export function clientFingerprint(request: Request): string | null {
+  const forwarded = request.headers.get('x-vercel-forwarded-for')
+    ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const ip = forwarded ?? request.headers.get('x-real-ip')?.trim();
+  if (!ip) return null;
+
+  const salt = process.env.RATE_LIMIT_SALT ?? 'zawy';
+  return createHash('sha256').update(`${salt}:${ip}`).digest('hex').slice(0, 32);
 }
 
-export function rateLimitAllowed(fingerprint: string, form: string): boolean {
-  const now = Date.now();
-  const key = `${form}:${fingerprint}:${Math.floor(now / WINDOW_MS)}`;
-  const bucket = buckets.get(key) || { count: 0, expiresAt: now + WINDOW_MS };
-
-  if (now > bucket.expiresAt) {
-    bucket.count = 0;
-    bucket.expiresAt = now + WINDOW_MS;
-  }
-
-  bucket.count += 1;
-  buckets.set(key, bucket);
-
-  if (buckets.size > 5000) {
-    for (const [bucketKey, value] of buckets) {
-      if (value.expiresAt < now) buckets.delete(bucketKey);
-    }
-  }
-
-  return bucket.count <= MAX_REQUESTS;
+export function isHumanSubmission(body: unknown): body is Record<string, unknown> {
+  return typeof body === 'object' && body !== null && !Array.isArray(body);
 }
 
-export function isHumanSubmission(body: Record<string, unknown>): boolean {
-  const honeypot = body.website;
-  if (typeof honeypot === 'string' && honeypot.trim() !== '') return false;
+/** Persisted, distributed limiter. Returns false when the action is blocked. */
+export async function consumeFormRateLimit(
+  fingerprint: string,
+  form: 'contact' | 'pilot',
+): Promise<boolean> {
+  const key = `${form}:${fingerprint}`;
+  const { data, error } = await getAdminClient().rpc('consume_rate_limit', {
+    p_key: key,
+    p_window_seconds: RATE_LIMIT_WINDOW_SECONDS,
+    p_max: RATE_LIMIT_MAX,
+  });
 
-  const startedAt = body.started_at;
-  if (typeof startedAt === 'number' && Number.isFinite(startedAt)) {
-    if (Date.now() - startedAt < 3000) return false;
-  }
-
-  return true;
+  if (error) throw error;
+  return data === true;
 }

@@ -2,9 +2,16 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Rocket, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Loader2, Rocket } from 'lucide-react';
+import { useI18n } from '@/components/i18n-provider';
+import { getDefaultContent } from '@/i18n/default-content';
+import {
+  FormStatus,
+  HoneypotField,
+  TextField,
+  TextareaField,
+} from '@/components/forms/form-controls';
+import { usePublicForm } from '@/components/forms/use-public-form';
 
 interface PilotProgramData {
   title: string | null;
@@ -14,54 +21,41 @@ interface PilotProgramData {
   cta_link: string | null;
 }
 
+type PilotValues = {
+  organization_name: string;
+  contact_person: string;
+  email: string;
+  phone: string;
+  description: string;
+};
+
+const EMPTY_PILOT: PilotValues = {
+  organization_name: '',
+  contact_person: '',
+  email: '',
+  phone: '',
+  description: '',
+};
+
 export function PilotProgram({ data }: { data?: PilotProgramData | null }) {
+  const { t, locale, dir } = useI18n();
+  const content = getDefaultContent(locale).pilot;
   const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState({
-    organization_name: '',
-    contact_person: '',
-    email: '',
-    phone: '',
-    description: '',
+  const form = usePublicForm<PilotValues>({
+    endpoint: '/api/pilot',
+    initialValues: EMPTY_PILOT,
   });
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState('');
-  const [error, setError] = useState('');
-  const [honeypot, setHoneypot] = useState('');
-  const [startedAt] = useState(() => Date.now());
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-    setSuccess('');
-
-    try {
-      const response = await fetch('/api/pilot', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, website: honeypot, started_at: startedAt }),
-      });
-
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(result.error || 'حدث خطأ في إرسال الطلب، يرجى المحاولة مرة أخرى');
-      }
-
-      setSuccess(result.message || 'تم إرسال طلبك بنجاح، سنتواصل معك قريباً');
-      setFormData({ organization_name: '', contact_person: '', email: '', phone: '', description: '' });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'حدث خطأ غير متوقع');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const title = data?.title || 'البرامج التجريبية';
-  const subtitle = data?.subtitle || 'ساهم في تشكيل مستقبل التعليم المساند';
-  const description = data?.description || 'نفتح المجال حالياً للمدارس والمراكز المتخصصة للانضمام إلى برامجنا التجريبية. كونوا من الأوائل الذين يختبرون حلولنا ويساهمون في تطويرها لتناسب احتياجات طلابهم.';
-  const ctaText = data?.cta_text || 'قدم طلب الانضمام';
-  const inquiryLink = data?.cta_link && /^(#|\/|https?:\/\/)/.test(data.cta_link) ? data.cta_link : '#contact';
+  const title = data?.title || content.title;
+  const subtitle = data?.subtitle || content.subtitle;
+  const description = data?.description || content.description;
+  const ctaText = data?.cta_text || content.cta;
+  const inquiryLink =
+    data?.cta_link && /^(#|\/|https?:\/\/)/.test(data.cta_link)
+      ? data.cta_link
+      : '#contact';
+  const BackArrow = dir === 'rtl' ? ArrowRight : ArrowLeft;
+  const inputClass = 'bg-white/20 border-white/30 text-white placeholder:text-white/60';
 
   if (showForm) {
     return (
@@ -69,104 +63,131 @@ export function PilotProgram({ data }: { data?: PilotProgramData | null }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mx-auto">
             <div className="bg-primary/90 text-primary-foreground rounded-[2.5rem] p-8 md:p-16 relative overflow-hidden">
-              <button 
+              <button
+                type="button"
                 onClick={() => setShowForm(false)}
-                className="absolute top-4 left-4 text-white/70 hover:text-white"
-                aria-label="العودة إلى قسم البرامج التجريبية"
+                className="absolute top-4 start-4 inline-flex items-center gap-1 text-white/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                aria-label={t('form.pilot.backLabel')}
               >
-                ← العودة
+                <BackArrow className="w-4 h-4" aria-hidden="true" />
+                {t('form.pilot.back')}
               </button>
-              
+
               <div className="relative z-10">
-                <h2 className="text-3xl md:text-4xl font-bold font-headline mb-6">طلب الانضمام للبرنامج التجريبي</h2>
-                
-                {success ? (
-                  <div className="text-center py-8">
+                <h2 className="text-3xl md:text-4xl font-bold font-headline mb-6 pt-8">
+                  {t('form.pilot.formTitle')}
+                </h2>
+
+                {form.phase === 'success' ? (
+                  <div className="text-center py-8" role="status">
                     <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      <svg
+                        className="w-8 h-8 text-white"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M5 13l4 4L19 7"
+                        />
                       </svg>
                     </div>
-                    <p className="text-lg opacity-90">{success}</p>
+                    <p className="text-lg opacity-90">{form.message}</p>
                   </div>
                 ) : (
-                  <form onSubmit={handleSubmit} className="space-y-4">
-                    <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
-                      <label htmlFor="pilot-website">موقع الويب</label>
-                      <input id="pilot-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
-                    </div>
-                    {error && (
-                      <div className="p-3 text-sm text-red-200 bg-red-500/30 rounded-lg">
-                        {error}
-                      </div>
-                    )}
-                    <div className="space-y-2">
-                      <label htmlFor="pilot-organization" className="text-sm font-semibold">اسم المؤسسة</label>
-                      <Input 
-                        id="pilot-organization"
-                        placeholder="اسم المدرسة أو المركز" 
-                        value={formData.organization_name}
-                        onChange={(e) => setFormData({...formData, organization_name: e.target.value})}
-                        required
-                        className="bg-white/20 border-white/30 text-white placeholder:text-white/60"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label htmlFor="pilot-contact" className="text-sm font-semibold">جهة الاتصال</label>
-                      <Input 
-                        id="pilot-contact"
-                        placeholder="الاسم" 
-                        value={formData.contact_person}
-                        onChange={(e) => setFormData({...formData, contact_person: e.target.value})}
-                        required
-                        className="bg-white/20 border-white/30 text-white placeholder:text-white/60"
-                      />
-                    </div>
+                  <form onSubmit={form.submit} className="space-y-4" noValidate>
+                    <HoneypotField
+                      id="pilot-website"
+                      label={t('form.honeypotLabel')}
+                      value={form.honeypot}
+                      onChange={form.setHoneypot}
+                    />
+
+                    <FormStatus
+                      phase={form.phase}
+                      message={form.message}
+                      className="text-red-100"
+                    />
+
+                    <TextField
+                      id="pilot-organization"
+                      label={t('form.organization')}
+                      error={form.fieldErrors.organization_name}
+                      placeholder={t('form.organizationPlaceholder')}
+                      autoComplete="organization"
+                      required
+                      value={form.values.organization_name}
+                      onChange={(event) =>
+                        form.setValue('organization_name', event.target.value)
+                      }
+                      inputClassName={inputClass}
+                    />
+                    <TextField
+                      id="pilot-contact"
+                      label={t('form.pilot.contactLabel')}
+                      error={form.fieldErrors.contact_person}
+                      placeholder={t('form.contactPersonPlaceholder')}
+                      autoComplete="name"
+                      required
+                      value={form.values.contact_person}
+                      onChange={(event) =>
+                        form.setValue('contact_person', event.target.value)
+                      }
+                      inputClassName={inputClass}
+                    />
                     <div className="grid sm:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <label htmlFor="pilot-email" className="text-sm font-semibold">البريد الإلكتروني</label>
-                        <Input 
-                          id="pilot-email"
-                          type="email" 
-                          placeholder="email@example.com"
-                          value={formData.email}
-                          onChange={(e) => setFormData({...formData, email: e.target.value})}
-                          required
-                          className="bg-white/20 border-white/30 text-white placeholder:text-white/60"
-                          dir="ltr"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label htmlFor="pilot-phone" className="text-sm font-semibold">رقم الهاتف</label>
-                        <Input 
-                          id="pilot-phone"
-                          placeholder="+966..." 
-                          value={formData.phone}
-                          onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                          className="bg-white/20 border-white/30 text-white placeholder:text-white/60"
-                          dir="ltr"
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <label htmlFor="pilot-description" className="text-sm font-semibold">وصف المؤسسة واحتياجاتك</label>
-                      <Textarea 
-                        id="pilot-description"
-                        placeholder="اكتب نبذة عن المؤسسة واحتياجاتك" 
-                        value={formData.description}
-                        onChange={(e) => setFormData({...formData, description: e.target.value})}
-                        className="bg-white/20 border-white/30 text-white placeholder:text-white/60"
+                      <TextField
+                        id="pilot-email"
+                        label={t('form.email')}
+                        error={form.fieldErrors.email}
+                        type="email"
+                        inputMode="email"
+                        dir="ltr" lang="en"
+                        placeholder={t('form.emailPlaceholder')}
+                        autoComplete="email"
+                        required
+                        value={form.values.email}
+                        onChange={(event) => form.setValue('email', event.target.value)}
+                        inputClassName={inputClass}
+                      />
+                      <TextField
+                        id="pilot-phone"
+                        label={t('form.phone')}
+                        error={form.fieldErrors.phone}
+                        type="tel"
+                        inputMode="tel"
+                        dir="ltr" lang="en"
+                        placeholder={t('form.phonePlaceholder')}
+                        autoComplete="tel"
+                        value={form.values.phone}
+                        onChange={(event) => form.setValue('phone', event.target.value)}
+                        inputClassName={inputClass}
                       />
                     </div>
-                    <Button 
-                      type="submit" 
-                      size="lg" 
-                      variant="secondary" 
+                    <TextareaField
+                      id="pilot-description"
+                      label={t('form.pilot.descriptionLabel')}
+                      error={form.fieldErrors.description}
+                      placeholder={t('form.pilot.descriptionPlaceholder')}
+                      value={form.values.description}
+                      onChange={(event) => form.setValue('description', event.target.value)}
+                      textareaClassName={inputClass}
+                    />
+                    <Button
+                      type="submit"
+                      size="lg"
+                      variant="secondary"
                       className="rounded-full px-8 py-6 text-lg font-bold"
-                      disabled={loading}
+                      disabled={form.phase === 'submitting'}
                     >
-                      {loading ? <Loader2 className="w-5 h-5 animate-spin ml-2" /> : null}
-                      {loading ? 'جاري الإرسال...' : 'إرسال الطلب'}
+                      {form.phase === 'submitting' ? (
+                        <Loader2 className="w-5 h-5 animate-spin me-2" aria-hidden="true" />
+                      ) : null}
+                      {form.phase === 'submitting' ? t('form.submitting') : t('form.pilot.send')}
                     </Button>
                   </form>
                 )}
@@ -184,30 +205,33 @@ export function PilotProgram({ data }: { data?: PilotProgramData | null }) {
         <div className="bg-primary/90 text-primary-foreground rounded-[2.5rem] p-8 md:p-16 relative overflow-hidden">
           <div className="relative z-10 max-w-2xl">
             <div className="inline-flex items-center gap-2 bg-white/20 px-4 py-1.5 rounded-full text-sm font-semibold mb-6">
-              <Rocket className="w-4 h-4" />
+              <Rocket className="w-4 h-4" aria-hidden="true" />
               <span>{title}</span>
             </div>
             <h2 className="text-3xl md:text-5xl font-bold font-headline mb-6">{subtitle}</h2>
-            <p className="text-lg opacity-90 mb-10 leading-relaxed">
-              {description}
-            </p>
+            <p className="text-lg opacity-90 mb-10 leading-relaxed">{description}</p>
             <div className="flex flex-wrap gap-4">
-              <Button 
-                size="lg" 
-                variant="secondary" 
+              <Button
+                type="button"
+                size="lg"
+                variant="secondary"
                 className="rounded-full px-8 py-6 text-lg font-bold"
                 onClick={() => setShowForm(true)}
               >
                 {ctaText}
               </Button>
-              <Button asChild size="lg" variant="outline" className="rounded-full px-8 py-6 text-lg font-bold border-white text-white hover:bg-white/10">
-                <a href={inquiryLink}>استفسر عن البرنامج</a>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="rounded-full px-8 py-6 text-lg font-bold border-white text-white hover:bg-white/10"
+              >
+                <a href={inquiryLink}>{t('form.pilot.inquiry')}</a>
               </Button>
             </div>
           </div>
-          {/* Abstract patterns */}
-          <div className="absolute -top-24 -right-24 w-96 h-96 bg-white/10 rounded-full blur-3xl"></div>
-          <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-secondary/30 rounded-full blur-3xl"></div>
+          <div className="absolute -top-24 -end-24 w-96 h-96 bg-white/10 rounded-full blur-3xl" aria-hidden="true" />
+          <div className="absolute -bottom-24 -start-24 w-64 h-64 bg-secondary/30 rounded-full blur-3xl" aria-hidden="true" />
         </div>
       </div>
     </section>

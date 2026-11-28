@@ -1,18 +1,20 @@
+import { unstable_cache } from 'next/cache';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
-  SiteSettings,
+  ContactInfo,
   HomepageSection,
+  PilotProgram,
   Product,
   VisionMission,
-  WhyUsItem,
   WhoWeServeItem,
-  PilotProgram,
-  ContactInfo
+  WhyUsItem,
 } from '@/types/supabase';
+import type { Database, Json } from '@/types/database';
+import type { ProductStatus } from '@/types/supabase';
 
-let publicClient: SupabaseClient | null = null;
+let publicClient: SupabaseClient<Database> | null = null;
 
-function getPublicClient(): SupabaseClient | null {
+function getPublicClient(): SupabaseClient<Database> | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -21,10 +23,15 @@ function getPublicClient(): SupabaseClient | null {
   }
 
   if (!publicClient) {
-    publicClient = createClient(url, key, { auth: { persistSession: false } });
+    publicClient = createClient<Database>(url, key, { auth: { persistSession: false } });
   }
 
   return publicClient;
+}
+
+function normalizeDetails(value: Json): string[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.filter((item): item is string => typeof item === 'string');
 }
 
 export async function getSiteSettings(): Promise<Record<string, string>> {
@@ -32,10 +39,10 @@ export async function getSiteSettings(): Promise<Record<string, string>> {
   if (!supabase) return {};
   try {
     const { data } = await supabase.from('site_settings').select('key, value');
-    return (data || []).reduce((acc, item) => {
+    return (data || []).reduce((acc: Record<string, string>, item) => {
       if (item.value) acc[item.key] = item.value;
       return acc;
-    }, {} as Record<string, string>);
+    }, {});
   } catch {
     return {};
   }
@@ -57,19 +64,44 @@ export async function getHomepageSection(key: string): Promise<HomepageSection |
   }
 }
 
-export async function getAllProducts(): Promise<Product[]> {
+export const productsCacheTag = 'products';
+
+export type PublishedProductFilter = {
+  status?: ProductStatus;
+};
+
+async function loadPublishedProducts(filter: PublishedProductFilter): Promise<Product[]> {
   const supabase = getPublicClient();
   if (!supabase) return [];
   try {
-    const { data } = await supabase
+    let query = supabase
       .from('products')
       .select('*')
       .eq('is_published', true)
       .order('display_order');
-    return data || [];
+    if (filter.status) {
+      query = query.eq('status', filter.status);
+    }
+    const { data } = await query;
+    return (data || []).map((row) => ({
+      ...row,
+      details: normalizeDetails(row.details),
+    }));
   } catch {
     return [];
   }
+}
+
+/**
+ * Cached CMS read. Admin mutations call `revalidateProducts()` after a
+ * successful write so published pages never depend on a timed expiry alone.
+ */
+export function getAllProducts(filter: PublishedProductFilter = {}): Promise<Product[]> {
+  return unstable_cache(
+    () => loadPublishedProducts(filter),
+    ['published-products', filter.status ?? 'all'],
+    { tags: [productsCacheTag], revalidate: 3600 },
+  )();
 }
 
 export async function getVisionMission(): Promise<VisionMission[]> {

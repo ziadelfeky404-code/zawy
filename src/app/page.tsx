@@ -1,3 +1,4 @@
+import type { Json } from '@/types/database';
 import { Navbar } from '@/components/Navbar';
 import { Hero } from '@/components/Hero';
 import { About } from '@/components/About';
@@ -20,8 +21,9 @@ import {
 
 export const revalidate = 60;
 
-function textFromContent(content: Record<string, unknown> | null, key: string): string | undefined {
-  const value = content?.[key];
+function textFromContent(content: Json | null, key: string): string | undefined {
+  if (!content || typeof content !== 'object' || Array.isArray(content)) return undefined;
+  const value = content[key];
   return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
